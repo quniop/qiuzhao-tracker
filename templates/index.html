@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>秋招投递助手</title>
+<link rel="stylesheet" href="/static/vendor/tabler/tabler.min.css">
+<link rel="stylesheet" href="/static/vendor/tabler/tabler-icons.min.css">
+<style>
+:root{--tblr-body-bg:#f4f6fa}
+[id^="page-"]{display:none}[id^="page-"].active{display:block;animation:fadeUp .3s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.stat-icon{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.toast-wrap{position:fixed;top:20px;right:20px;z-index:9999}
+.toast{padding:12px 22px;background:var(--tblr-dark);color:#fff;border-radius:8px;font-size:13px;margin-bottom:8px;animation:slideIn .3s ease}
+.refresh-status{display:inline-flex;align-items:center;min-width:72px;font-size:12px}
+.refresh-status.success{color:var(--tblr-success)}
+.refresh-status.error{color:var(--tblr-danger)}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+.navbar-vertical .nav-link-icon{width:1.5rem;height:1.5rem}
+.calendar-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px}
+.status-badge{padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600}
+.btn-xs{padding:2px 8px;font-size:11px}
+.fav-btn{color:var(--tblr-yellow);cursor:pointer;font-size:14px;background:none;border:none}
+.fav-btn.inactive{color:var(--tblr-border-color)}
+#login-wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--tblr-body-bg);z-index:9999}
+#app-wrap{display:none}
+.logout-btn{color:var(--tblr-muted);cursor:pointer;font-size:12px;background:none;border:none}
+.logout-btn:hover{color:var(--tblr-danger)}
+#resume-review[hidden],#resume-review [hidden]{display:none!important}
+.resume-diff-text{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.5rem}
+#resume-gate-status,#resume-review-result{overflow-wrap:anywhere}
+.resume-diff-changed{color:var(--tblr-body-color)}
+#resume-gate-status.bg-warning-lt{color:var(--tblr-body-color)!important}
+#resume-gate-status.bg-danger-lt,#resume-review .text-danger{color:var(--tblr-danger-text-emphasis,#842029)!important}
+#resume-gate-status.bg-success-lt{color:var(--tblr-success-text-emphasis,#14532d)!important}
+#page-resume textarea::placeholder{color:#516176;opacity:1}
+</style>
+</head>
+<body>
+
+<!-- 登录/注册 -->
+<div id="login-wrap">
+  <div class="card" style="width:380px">
+    <div class="card-body p-4">
+      <div class="text-center mb-3">
+        <span class="avatar avatar-lg bg-primary"><i class="ti ti-briefcase"></i></span>
+        <h2 class="mt-2 mb-1">秋招投递助手</h2>
+        <div class="text-secondary">注册/登录</div>
+      </div>
+      <input type="hidden" id="auth-mode" value="login">
+      <div class="mb-3"><label class="form-label">用户名</label><input id="auth-user" class="form-control" placeholder="至少2位"></div>
+      <div class="mb-3"><label class="form-label">密码</label><input id="auth-pass" class="form-control" type="password" placeholder="至少3位"></div>
+      <div class="mb-3" id="confirm-field" style="display:none"><label class="form-label">确认密码</label><input id="auth-confirm" class="form-control" type="password" placeholder="再次输入密码"></div>
+      <div id="profile-fields" style="display:none">
+        <div class="mb-3"><label class="form-label">年级</label><select id="auth-grade" class="form-select"><option value="">请选择</option><option>大一</option><option>大二</option><option>大三</option><option>大四</option><option>研一</option><option>研二</option><option>研三</option><option>已毕业</option></select></div>
+        <div class="mb-3"><label class="form-label">求职类型</label><select id="auth-jobtype" class="form-select"><option value="">请选择</option><option>实习</option><option>校招</option><option>社招</option></select></div>
+        <div class="mb-3"><label class="form-label">意向岗位</label><select id="auth-role" class="form-select"><option value="">请选择</option><option>AI产品</option><option>产品经理</option><option>产品运营</option><option>运营</option><option>产品</option><option>市场</option><option>数据分析</option><option>研发</option><option>设计</option><option>销售</option><option>人力/行政</option><option>其他</option></select></div>
+        <div class="mb-3"><label class="form-label">专业</label><input id="auth-major" class="form-control" placeholder="如：市场营销"></div>
+      </div>
+      <button class="btn btn-primary w-100" id="auth-btn" onclick="doAuth()">登录</button>
+      <div class="text-danger small text-center mt-2" id="auth-err" style="min-height:20px"></div>
+      <div class="text-center mt-2"><a href="#" class="text-muted small" id="auth-switch" onclick="toggleMode();return false">没有账号？<span class="text-primary">立即注册</span></a></div>
+    </div>
+  </div>
+</div>
+
+<!-- 主应用 -->
+<div id="app-wrap">
+<div class="page">
+<aside class="navbar navbar-vertical navbar-vertical-sm" data-bs-theme="dark">
+  <div class="d-flex flex-column h-100">
+    <div class="navbar-brand p-3">
+      <i class="ti ti-briefcase text-primary me-2" style="font-size:24px"></i>
+      <span class="fw-bold d-none d-sm-inline">秋招投递助手</span>
+    </div>
+    <div class="navbar-nav flex-1">
+      <div class="nav-item"><a class="nav-link active" href="#" onclick="switchPage('dashboard');return false"><i class="nav-link-icon ti ti-layout-dashboard"></i><span class="nav-link-title">仪表盘</span></a></div>
+      <div class="nav-item"><a class="nav-link" href="#" onclick="switchPage('jobs');return false"><i class="nav-link-icon ti ti-briefcase"></i><span class="nav-link-title">职位追踪</span></a></div>
+      <div class="nav-item"><a class="nav-link" href="#" onclick="switchPage('aggregate');return false"><i class="nav-link-icon ti ti-building-community"></i><span class="nav-link-title">职位信息</span></a></div>
+      <div class="nav-item"><a class="nav-link" href="#" onclick="switchPage('resume');return false"><i class="nav-link-icon ti ti-file-text"></i><span class="nav-link-title">简历优化</span></a></div>
+      <div class="nav-item"><a class="nav-link" href="#" onclick="switchPage('innercodes');return false"><i class="nav-link-icon ti ti-qrcode"></i><span class="nav-link-title">内推码大全</span></a></div>
+      <div class="nav-item"><a class="nav-link" href="#" onclick="switchPage('extension');return false"><i class="nav-link-icon ti ti-plug"></i><span class="nav-link-title">扩展程序</span></a></div>
+    </div>
+    <div class="p-3 border-top">
+      <div class="d-flex align-items-center gap-2">
+        <span class="avatar bg-primary-lt"><i class="ti ti-user"></i></span>
+        <div class="flex-1 text-truncate"><div class="user-name fw-semibold small"></div><div class="text-muted" style="font-size:10px">{{ sidebar_subtitle }}</div></div>
+        <button class="btn btn-sm btn-ghost-danger" onclick="doLogout()" title="退出"><i class="ti ti-logout"></i></button>
+      </div>
+    </div>
+  </div>
+</aside>
+<div class="page-wrapper">
+<div class="container-xl">
+
+<!-- 仪表盘 -->
+<div id="page-dashboard" class="page active">
+  <h2 class="mb-3">仪表盘</h2>
+  <div class="row g-3" id="stat-cards">
+    <div class="col-sm-6 col-lg-3"><div class="card"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="stat-icon bg-blue-lt"><i class="ti ti-send text-blue"></i></span><div><div class="text-muted small">总投递</div><div class="fs-2 fw-bold" id="stat-total">0</div></div></div></div></div></div>
+    <div class="col-sm-6 col-lg-3"><div class="card"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="stat-icon bg-green-lt"><i class="ti ti-check text-green"></i></span><div><div class="text-muted small">面试中</div><div class="fs-2 fw-bold" id="stat-interview">0</div></div></div></div></div></div>
+    <div class="col-sm-6 col-lg-3"><div class="card"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="stat-icon bg-purple-lt"><i class="ti ti-calendar text-purple"></i></span><div><div class="text-muted small">待笔试/面试</div><div class="fs-2 fw-bold" id="stat-upcoming">0</div></div></div></div></div></div>
+    <div class="col-sm-6 col-lg-3"><div class="card"><div class="card-body"><div class="d-flex align-items-center gap-3"><span class="stat-icon bg-yellow-lt"><i class="ti ti-trophy text-yellow"></i></span><div><div class="text-muted small">Offer</div><div class="fs-2 fw-bold" id="stat-offer">0</div></div></div></div></div></div>
+  </div>
+  <div class="card mt-3"><div class="card-header"><h3 class="card-title">投递日历</h3></div><div class="card-body"><div id="calendar-box" style="max-width:100%;overflow-x:auto"><div id="calendar" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px"></div></div></div></div>
+</div>
+
+<!-- 职位追踪 -->
+<div id="page-jobs" class="page">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>职位追踪</h2>
+    <button class="btn btn-primary btn-sm" onclick="showAddForm()"><i class="ti ti-plus me-1"></i>添加职位</button>
+  </div>
+  <div class="card mb-3" id="add-form-card" style="display:none">
+    <div class="card-body">
+      <h4 class="card-title">添加/编辑职位</h4>
+      <input type="hidden" id="edit-id">
+      <div class="row g-3">
+        <div class="col-md-4"><label class="form-label">公司</label><input id="job-company" class="form-control"></div>
+        <div class="col-md-4"><label class="form-label">岗位</label><input id="job-position" class="form-control"></div>
+        <div class="col-md-4"><label class="form-label">城市</label><input id="job-city" class="form-control"></div>
+        <div class="col-md-4"><label class="form-label">批次</label><select id="job-batch" class="form-select"><option>校招</option><option>实习</option><option>社招</option></select></div>
+        <div class="col-md-4"><label class="form-label">状态</label><select id="job-status" class="form-select"><option>待投递</option><option>已投递</option><option>已测评</option><option>待笔试</option><option>待面试</option><option>面试中</option><option>已结束</option></select></div>
+        <div class="col-md-4"><label class="form-label">官网链接</label><input id="job-url" class="form-control" placeholder="https://..."></div>
+        <div class="col-12"><label class="form-label">备注</label><textarea id="job-note" class="form-control" rows="2"></textarea></div>
+      </div>
+      <div class="mt-3 d-flex gap-2">
+        <button class="btn btn-primary" onclick="saveJob()">保存</button>
+        <button class="btn" onclick="document.getElementById('add-form-card').style.display='none'">取消</button>
+        <button class="btn btn-outline-primary d-none" id="btn-analyze" onclick="analyzeJob()"><i class="ti ti-robot me-1"></i>AI分析</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-responsive"><table class="table table-vcenter"><thead><tr><th>公司</th><th>岗位</th><th>城市</th><th>批次</th><th>状态</th><th>更新</th><th></th></tr></thead><tbody id="jobs-tbody"></tbody></table></div>
+    <div class="card-body text-muted small py-1" id="jobs-empty" style="display:none">暂无职位，点击上方按钮添加</div>
+  </div>
+
+  <!-- AI分析弹窗 -->
+  <div class="modal" id="analyze-modal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">AI分析岗位匹配</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <div class="mb-3"><label class="form-label">岗位 JD</label><textarea id="analyze-jd" class="form-control" rows="6" placeholder="粘贴岗位JD..."></textarea></div>
+      <div class="mb-3"><label class="form-label">官网链接</label><input id="analyze-url" class="form-control" placeholder="粘贴岗位链接..."></div>
+      <button class="btn btn-primary" id="analyze-btn" onclick="runModalAnalysis()"><i class="ti ti-robot me-1"></i>开始分析</button>
+      <div id="analyze-result" class="mt-3" style="display:none">
+        <div class="mb-2"><span class="fw-semibold">匹配度：</span><span id="analyze-match" class="badge bg-primary"></span></div>
+        <div class="mb-2"><span class="fw-semibold">公司：</span><span id="analyze-company"></span></div>
+        <div class="mb-2"><span class="fw-semibold">岗位：</span><span id="analyze-position"></span></div>
+        <div class="mb-2"><span class="fw-semibold">城市：</span><span id="analyze-city"></span></div>
+        <button class="btn btn-success btn-sm" onclick="saveAnalysis(document.getElementById('analyze-company').textContent,document.getElementById('analyze-position').textContent,document.getElementById('analyze-match').dataset.level||'',document.getElementById('analyze-city').textContent,document.getElementById('analyze-url').value,true)">录入追踪</button>
+      </div>
+    </div>
+  </div></div></div>
+</div>
+
+<!-- 职位信息 -->
+<div id="page-aggregate" class="page">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>职位信息</h2>
+    <div class="d-flex gap-2">
+      <select id="agg-filter" class="form-select form-select-sm" onchange="loadAggregate()" style="width:auto"><option value="">全部</option><option>运营</option><option>产品</option><option>市场</option><option>数据分析</option><option>研发</option></select>
+      <input id="agg-search" class="form-control form-control-sm" placeholder="搜索公司..." oninput="loadAggregate()" style="width:160px">
+      <button type="button" class="btn btn-outline-primary btn-sm" id="agg-refresh-btn" onclick="refreshAggregate()"><i class="ti ti-refresh me-1"></i>刷新</button>
+      <span id="agg-refresh-status" class="refresh-status" aria-live="polite"></span>
+    </div>
+  </div>
+  <div class="card"><div class="table-responsive"><table class="table table-vcenter"><thead><tr><th>公司</th><th>类别</th><th>方向</th><th>城市</th><th>批次</th><th>状态</th><th>更新</th><th></th></tr></thead><tbody id="aggregate-tbody"></tbody></table></div></div>
+</div>
+
+<!-- 简历优化 -->
+<div id="page-resume" class="page">
+  <h2 class="mb-3">简历优化</h2>
+  <div id="resume-profile-bar" style="display:none" class="alert alert-info mb-3 d-flex align-items-center gap-2">
+    <i class="ti ti-target"></i>
+    <span>AI 优化目标：<b id="rpb-role"></b></span>
+    <span id="rpb-extra" class="text-muted small"></span>
+    <a href="#" onclick="editProfile();return false" class="ms-auto btn btn-sm btn-outline-info">编辑画像</a>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-7">
+      <div class="card"><div class="card-body"><h3 class="card-title"><label for="resume-editor">简历全文（Markdown）</label></h3><textarea id="resume-editor" class="form-control" style="height:460px;font-family:monospace;font-size:13px;line-height:1.7" placeholder="粘贴或编辑简历全文..."></textarea></div></div>
+    </div>
+    <div class="col-md-5">
+      <div class="card mb-3"><div class="card-body">
+        <h3 class="card-title">AI 优化</h3>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-primary" data-resume-run="general"><i class="ti ti-robot me-1" aria-hidden="true"></i>优化简历</button>
+          <button type="button" class="btn btn-outline-primary" id="resume-restore" disabled>还原简历</button>
+        </div>
+        <label for="resume-upload" class="form-label mt-3">上传简历</label>
+        <input id="resume-upload" class="form-control" type="file" accept=".docx,.pdf,.md,.markdown,.txt">
+      </div></div>
+      <div class="card"><div class="card-body">
+        <h3 class="card-title"><label for="jd-input">按 JD 优化</label></h3>
+        <textarea id="jd-input" class="form-control mb-2" rows="5" placeholder="粘贴岗位 JD…"></textarea>
+        <button type="button" class="btn btn-primary" data-resume-run="jd">按 JD 定向优化</button>
+      </div></div>
+    </div>
+  </div>
+
+  <section id="resume-review" class="card mt-3" hidden>
+    <div class="card-body">
+      <h3 id="resume-review-title" class="card-title" tabindex="-1" aria-describedby="resume-gate-status">审阅修改稿</h3>
+      <p id="resume-gate-status"></p>
+      <h4>修改摘要</h4>
+      <p id="resume-summary" class="resume-diff-text mb-1"></p>
+      <p id="resume-usage" class="small text-secondary mb-3"></p>
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <button type="button" class="btn btn-outline-secondary" id="resume-view-toggle">切换纯净视图</button>
+        <button type="button" class="btn btn-primary" id="resume-apply-all" aria-describedby="resume-gate-status">一键应用整篇</button>
+        <button type="button" class="btn btn-outline-primary" id="resume-apply-selected">应用已选改动</button>
+      </div>
+      <p class="small text-secondary mb-1">未采纳的改动保留原文。应用后可在编辑区继续修改。</p>
+      <p id="resume-review-result" role="status" class="small mb-2"></p>
+      <ol id="resume-comparison" class="d-grid gap-2 list-unstyled mb-0" role="list"></ol>
+      <pre id="resume-clean-preview" class="resume-diff-text rounded border p-2" hidden></pre>
+      <div class="border-top pt-3 mt-3">
+        <label class="form-label" for="resume-feedback">修改意见</label>
+        <textarea id="resume-feedback" maxlength="3000" class="form-control mb-2" rows="2" placeholder="如：保留原来的项目顺序"></textarea>
+        <button type="button" class="btn btn-outline-primary" data-resume-run="refine">按意见再修改</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 画像编辑弹窗 -->
+  <div class="modal" id="profile-modal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">编辑求职画像</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <div class="mb-3"><label class="form-label">年级</label><select id="pm-grade" class="form-select"><option value="">不限</option><option>大一</option><option>大二</option><option>大三</option><option>大四</option><option>研一</option><option>研二</option><option>研三</option><option>已毕业</option></select></div>
+      <div class="mb-3"><label class="form-label">求职类型</label><select id="pm-jobtype" class="form-select"><option value="">不限</option><option>实习</option><option>校招</option><option>社招</option></select></div>
+      <div class="mb-3"><label class="form-label">意向岗位</label><select id="pm-role" class="form-select"><option value="">请选择</option><option>AI产品</option><option>产品经理</option><option>产品运营</option><option>运营</option><option>产品</option><option>市场</option><option>数据分析</option><option>研发</option><option>设计</option><option>销售</option><option>人力/行政</option><option>其他</option></select></div>
+      <div class="mb-3"><label class="form-label">专业</label><input id="pm-major" class="form-control" placeholder="如：市场营销"></div>
+    </div>
+    <div class="modal-footer"><button class="btn" data-bs-dismiss="modal">取消</button><button class="btn btn-primary" onclick="saveProfile()">保存</button></div>
+  </div></div></div>
+</div>
+
+<!-- 内推码大全（腾讯文档智能表格） -->
+<div id="page-innercodes" class="page">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>实习、校招内推码大全</h2>
+    <a class="btn btn-outline-primary btn-sm" href="https://docs.qq.com/smartsheet/DYnpKSnJ1RWZ4b2pS?tab=t00i2h&viewId=v2JKhc" target="_blank" rel="noopener"><i class="ti ti-external-link me-1"></i>新窗口打开</a>
+  </div>
+  <div class="card">
+    <div class="card-body p-0" style="height:calc(100vh - 200px)">
+      <iframe src="https://docs.qq.com/smartsheet/DYnpKSnJ1RWZ4b2pS?tab=t00i2h&viewId=v2JKhc" style="width:100%;height:100%;border:0" loading="lazy" allowfullscreen></iframe>
+    </div>
+  </div>
+</div>
+
+<!-- 扩展程序 -->
+<div id="page-extension" class="page">
+  <h2 class="mb-3">浏览器扩展</h2>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <div class="card">
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <span class="avatar avatar-lg bg-primary-lt"><i class="ti ti-plug" style="font-size:24px"></i></span>
+            <div>
+              <div class="fw-semibold fs-4">BOSS直聘岗位助手</div>
+              <div class="text-muted">v1.2.0 · 支持 Chrome / Edge</div>
+            </div>
+          </div>
+          <ul class="text-muted mb-3" style="line-height:2">
+            <li><i class="ti ti-check text-green me-1"></i>进入岗位详情页自动提取 JD</li>
+            <li><i class="ti ti-check text-green me-1"></i>AI 自动生成个性化打招呼语</li>
+            <li><i class="ti ti-check text-green me-1"></i>一键复制话术模板</li>
+            <li><i class="ti ti-check text-green me-1"></i>批量抓取岗位信息</li>
+            <li><i class="ti ti-check text-green me-1"></i>一键同步到职位追踪和仪表盘</li>
+          </ul>
+          <label class="form-label">扩展连接 Token</label>
+          <div class="input-group mb-2">
+            <input id="extension-token" class="form-control" type="password" readonly placeholder="点击生成后复制到扩展设置">
+            <button type="button" class="btn btn-outline-secondary" onclick="generateExtensionToken()"><i class="ti ti-key me-1"></i>生成</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="copyExtensionToken()"><i class="ti ti-copy"></i></button>
+          </div>
+          <div id="extension-token-status" class="text-muted small mb-3">Token 仅在生成时显示，重新生成会使旧 Token 失效。</div>
+          <a class="btn btn-primary" href="/api/extension/download"><i class="ti ti-download me-1"></i>下载扩展 (.zip)</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card">
+        <div class="card-header"><h3 class="card-title">安装步骤</h3></div>
+        <div class="card-body">
+          <ol class="text-muted" style="line-height:2">
+            <li>点击上方<b>下载扩展</b>，保存 zip 并<b>解压</b>到本地文件夹</li>
+            <li>浏览器地址栏输入 <code>chrome://extensions</code>（Edge 用 <code>edge://extensions</code>）</li>
+            <li>打开右上角<b>「开发者模式」</b>开关</li>
+            <li>点击<b>「加载已解压的扩展程序」</b>，选择解压出的文件夹</li>
+            <li>安装后打开 BOSS直聘 岗位页即可自动生效</li>
+            <li>在扩展设置中填写助手地址，并粘贴左侧生成的 Token</li>
+          </ol>
+          <div class="alert alert-warning mb-0"><i class="ti ti-alert-triangle me-1"></i>扩展仅本地使用，如需更新请重新下载安装</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div></div></div></div>
+<!-- 吐司 -->
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script src="/static/vendor/bootstrap.bundle.min.js"></script>
+<script src="/static/vendor/tabler/tabler.min.js"></script>
+<script src="/static/vendor/diff.min.js"></script>
+<script src="/static/resume-review.js"></script>
+<script>
+// ===== 通用 =====
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.getElementById('toast-wrap').appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';setTimeout(()=>t.remove(),300)},2000)}
+function switchPage(p){document.querySelectorAll('[id^="page-"],.navbar-vertical .nav-link').forEach(e=>e.classList.remove('active'));document.getElementById('page-'+p).classList.add('active');const links=document.querySelectorAll('.navbar-vertical .nav-link');links.forEach(l=>{if((l.getAttribute('onclick')||'').includes("'"+p+"'"))l.classList.add('active')});if(p==='resume'){resumeReview.load();loadProfile()}else if(p==='dashboard')loadDashboard();else if(p==='jobs')loadJobs();else if(p==='aggregate')loadAggregate()}
+function closeAnalyzeModal(){document.getElementById('analyze-modal').style.display='none'}
+
+// ===== 认证 =====
+async function checkAuth(){
+  try{const r=await fetch('/api/auth/status');const d=await r.json();
+    if(d.logged_in){
+      document.getElementById('login-wrap').style.display='none';
+      document.getElementById('app-wrap').style.display='block';
+      document.querySelector('.user-name').textContent=d.username;
+      switchPage('dashboard');return true;
+    }
+  }catch(e){}
+  return false;
+}
+function toggleMode(){
+  const mode=document.getElementById('auth-mode').value;
+  if(mode==='login'){
+    document.getElementById('auth-mode').value='register';
+    document.getElementById('auth-btn').textContent='注册';
+    document.getElementById('auth-switch').innerHTML='已有账号？<span class=\"text-primary\">去登录</span>';
+    document.getElementById('confirm-field').style.display='block';
+    document.getElementById('profile-fields').style.display='block';
+  }else{
+    document.getElementById('auth-mode').value='login';
+    document.getElementById('auth-btn').textContent='登录';
+    document.getElementById('auth-switch').innerHTML='没有账号？<span class=\"text-primary\">立即注册</span>';
+    document.getElementById('confirm-field').style.display='none';
+    document.getElementById('profile-fields').style.display='none';
+  }
+  document.getElementById('auth-err').textContent='';
+}
+async function doAuth(){
+  const mode=document.getElementById('auth-mode').value;
+  const u=document.getElementById('auth-user').value.trim();
+  const p=document.getElementById('auth-pass').value;
+  const errEl=document.getElementById('auth-err');
+  errEl.textContent='';
+  if(!u||u.length<2){errEl.textContent='用户名至少2位';return;}
+  if(!p||p.length<3){errEl.textContent='密码至少3位';return;}
+  if(mode==='register'){
+    const c=document.getElementById('auth-confirm').value;
+    if(p!==c){errEl.textContent='两次密码不一致';return;}
+    const r=await fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      username:u,password:p,
+      grade:document.getElementById('auth-grade').value,
+      job_type:document.getElementById('auth-jobtype').value,
+      target_role:document.getElementById('auth-role').value,
+      major:document.getElementById('auth-major').value.trim()
+    })});
+    const d=await r.json();
+    if(!r.ok){errEl.textContent=d.error;return;}
+    document.getElementById('auth-pass').value='';
+    toggleMode();
+    errEl.textContent=d.info;
+    return;
+  }
+  const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});
+  const d=await r.json();
+  if(!r.ok){errEl.textContent=d.error;return;}
+  document.getElementById('login-wrap').style.display='none';
+  document.getElementById('app-wrap').style.display='block';
+  document.querySelector('.user-name').textContent=d.username;
+  switchPage('dashboard');
+}
+function doLogout(){fetch('/api/auth/logout',{method:'POST'}).then(()=>location.reload())}
+
+// ===== 用户画像 =====
+let _profile={};
+async function loadProfile(){
+  const r=await fetch('/api/auth/status');const d=await r.json();
+  _profile=d;
+  const bar=document.getElementById('resume-profile-bar');
+  if(!bar)return;
+  if(d.target_role||d.grade||d.job_type||d.major){
+    bar.style.display='flex';
+    document.getElementById('rpb-role').textContent=d.target_role||'未设置';
+    const parts=[];
+    if(d.grade)parts.push(d.grade);
+    if(d.job_type)parts.push('找'+d.job_type);
+    if(d.major)parts.push(d.major+'专业');
+    document.getElementById('rpb-extra').textContent='· '+parts.join(' · ');
+  }else{bar.style.display='none'}
+}
+function editProfile(){
+  document.getElementById('pm-grade').value=_profile.grade||'';
+  document.getElementById('pm-jobtype').value=_profile.job_type||'';
+  document.getElementById('pm-role').value=_profile.target_role||'';
+  document.getElementById('pm-major').value=_profile.major||'';
+  new bootstrap.Modal(document.getElementById('profile-modal')).show();
+}
+async function saveProfile(){
+  const body=JSON.stringify({
+    grade:document.getElementById('pm-grade').value,
+    job_type:document.getElementById('pm-jobtype').value,
+    target_role:document.getElementById('pm-role').value,
+    major:document.getElementById('pm-major').value.trim()
+  });
+  const r=await fetch('/api/auth/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body});
+  if(r.ok){bootstrap.Modal.getInstance(document.getElementById('profile-modal')).hide();loadProfile();toast('画像已更新')}
+}
+
+// ===== 仪表盘 =====
+async function loadDashboard(){
+  const r=await fetch('/api/dashboard');const d=await r.json();
+  document.getElementById('stat-total').textContent=d.total||0;
+  document.getElementById('stat-interview').textContent=d.interview||0;
+  document.getElementById('stat-upcoming').textContent=d.upcoming||0;
+  document.getElementById('stat-offer').textContent=d.offer||0;
+  // 日历
+  const cal=document.getElementById('calendar');
+  const events=(d.events||[]).reduce((a,e)=>{a[e.date]=e.title;return a;},{});
+  const now=new Date();const y=now.getFullYear(),m=now.getMonth();
+  const first=new Date(y,m,1);const last=new Date(y,m+1,0);
+  const days=['日','一','二','三','四','五','六'];
+  cal.innerHTML='<div style="grid-column:1/-1;font-weight:600;margin-bottom:4px">'+y+'年'+(m+1)+'月</div>'+days.map(d=>'<div style="color:var(--tblr-muted);font-weight:600">'+d+'</div>').join('');
+  for(let i=0;i<first.getDay();i++)cal.innerHTML+='<div></div>';
+  for(let d=1;d<=last.getDate();d++){
+    const dateStr=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const e=events[dateStr];
+    const isToday=d===now.getDate();
+    cal.innerHTML+=`<div style="padding:4px;border-radius:4px;${isToday?'background:var(--tblr-primary-lt)':''}${e?';font-weight:700;color:var(--tblr-primary)':''}">${d}${e?`<br><span style="font-size:10px">${e}</span>`:''}</div>`;
+  }
+}
+
+// ===== 职位追踪 =====
+function showAddForm(id){
+  document.getElementById('edit-id').value='';
+  document.getElementById('job-company').value='';
+  document.getElementById('job-position').value='';
+  document.getElementById('job-city').value='';
+  document.getElementById('job-url').value='';
+  document.getElementById('job-note').value='';
+  document.getElementById('job-batch').value='校招';
+  document.getElementById('job-status').value='待投递';
+  document.getElementById('btn-analyze').classList.add('d-none');
+  document.getElementById('add-form-card').style.display='block';
+  if(id){
+    // 编辑已有
+    fetch('/api/jobs/'+id).then(r=>r.json()).then(j=>{
+      document.getElementById('edit-id').value=j.id;
+      document.getElementById('job-company').value=j.company||'';
+      document.getElementById('job-position').value=j.position||'';
+      document.getElementById('job-city').value=j.city||'';
+      document.getElementById('job-url').value=j.jd_url||j.url||'';
+      document.getElementById('job-note').value=j.notes||j.note||'';
+      document.getElementById('job-batch').value=j.channel||j.batch||'校招';
+      document.getElementById('job-status').value=j.status||'待投递';
+      if(j.jd_url||j.url)document.getElementById('btn-analyze').classList.remove('d-none');
+    });
+  }
+}
+async function saveJob(){
+  const id=document.getElementById('edit-id').value;
+  const body={
+    company:document.getElementById('job-company').value,
+    position:document.getElementById('job-position').value,
+    city:document.getElementById('job-city').value,
+    jd_url:document.getElementById('job-url').value,
+    notes:document.getElementById('job-note').value,
+    channel:document.getElementById('job-batch').value,
+    status:document.getElementById('job-status').value
+  };
+  const method=id?'PUT':'POST';
+  const url=id?`/api/jobs/${id}`:'/api/jobs';
+  const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.ok){document.getElementById('add-form-card').style.display='none';loadJobs();toast(id?'已更新':'已添加')}
+  else toast('保存失败');
+}
+async function loadJobs(){
+  const r=await fetch('/api/jobs');const jobs=await r.json();
+  const tbody=document.getElementById('jobs-tbody');
+  const empty=document.getElementById('jobs-empty');
+  if(!jobs.length){tbody.innerHTML='';empty.style.display='block';return}
+  empty.style.display='none';
+  const colors={'待投递':'secondary','已投递':'primary','已测评':'warning','待笔试':'info','待面试':'purple','面试中':'success','已结束':'danger'};
+  tbody.innerHTML=jobs.map(j=>`<tr>
+    <td><a href="${j.jd_url||j.url||'#'}" target="_blank" class="text-reset">${j.company||''}</a></td>
+    <td>${j.position||''}</td><td>${j.city||''}</td><td>${j.channel||j.batch||''}</td>
+    <td><span class="status-badge bg-${colors[j.status]||'secondary'}-lt text-${colors[j.status]||'secondary'}">${j.status||''}</span></td>
+    <td class="text-muted small">${(j.updated_at||'').slice(0,10)}</td>
+    <td>
+      <button class="btn btn-xs btn-ghost-primary" onclick="showAddForm(${j.id})" title="编辑"><i class="ti ti-edit"></i></button>
+      <button class="btn btn-xs btn-ghost-danger" onclick="deleteJob(${j.id})" title="删除"><i class="ti ti-trash"></i></button>
+    </td></tr>`).join('');
+  loadDashboard();
+}
+async function deleteJob(id){if(!confirm('确认删除？'))return;await fetch('/api/jobs/'+id,{method:'DELETE'});toast('已删除');loadJobs()}
+async function saveSelect(el){const id=el.dataset.id;const field=el.dataset.field;const val=el.value;await fetch('/api/jobs/'+id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({[field]:val})});loadJobs()}
+
+function analyzeJob(){
+  const url=document.getElementById('job-url').value;
+  const company=document.getElementById('job-company').value;
+  const position=document.getElementById('job-position').value;
+  document.getElementById('analyze-url').value=url;
+  document.getElementById('analyze-jd').value='';
+  document.getElementById('analyze-result').style.display='none';
+  document.getElementById('analyze-btn').disabled=false;
+  new bootstrap.Modal(document.getElementById('analyze-modal')).show();
+}
+async function runModalAnalysis(){await doAnalysis(document.getElementById('analyze-url').value,document.getElementById('analyze-jd').value,'analyze-result','analyze-btn',true)}
+async function runAnalysis(){const url=document.getElementById('job-url').value;const jd='';await doAnalysis(url,jd,'analyze-result','analyze-btn',false)}
+async function doAnalysis(url,text,cardId,btnId,isModal){
+  const btn=document.getElementById(btnId);btn.disabled=true;btn.innerHTML='<span class="spinner-border spinner-border-sm me-1"></span>分析中...';
+  try{
+    const r=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,text})});
+    const d=await r.json();
+    if(d.error){toast(d.error);btn.disabled=false;btn.innerHTML='<i class="ti ti-robot me-1"></i>开始分析';return}
+    document.getElementById('analyze-result').style.display='block';
+    const score=d.analysis&&typeof d.analysis.score==='number'?d.analysis.score:'';
+    const matchEl=document.getElementById('analyze-match');
+    matchEl.dataset.level=d.match_level||'';
+    matchEl.textContent=(score!==''?score:d.match_level||'N/A')+(score!==''?'%':'');
+    document.getElementById('analyze-company').textContent=d.company||'';
+    document.getElementById('analyze-position').textContent=d.position||'';
+    document.getElementById('analyze-city').textContent=d.city||'';
+  }catch(e){toast('分析失败')}
+  btn.disabled=false;btn.innerHTML='<i class="ti ti-robot me-1"></i>开始分析';
+}
+async function saveAnalysis(company,position,match,city,url,closeModal){
+  const r=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company,position,match_level:match,city,jd_url:url,status:'待投递',channel:'校招'})});
+  const d=await r.json();
+  if(d.ok){toast('已录入追踪表');loadJobs();if(closeModal){bootstrap.Modal.getInstance(document.getElementById('analyze-modal')).hide()}else switchPage('jobs')}else toast(d.error||'录入失败')
+}
+
+// ===== 职位信息 =====
+async function loadAggregate(){
+  const filter=document.getElementById('agg-filter').value;
+  const search=document.getElementById('agg-search').value;
+  const params=new URLSearchParams();if(filter)params.set('direction',filter);if(search)params.set('search',search);
+  const tbody=document.getElementById('aggregate-tbody');
+  try{
+    const r=await fetch('/api/aggregate/jobs?'+params);const d=await r.json();
+    if(!r.ok){toast(d.error||'加载职位信息失败');tbody.innerHTML='<tr><td colspan="8" class="text-muted text-center py-4">加载失败，请先登录或稍后重试</td></tr>';return}
+    const items=d.items||[];
+    if(!items.length){tbody.innerHTML='<tr><td colspan="8" class="text-muted text-center py-4">暂无职位信息，点击右上角刷新</td></tr>';return}
+    tbody.innerHTML=items.map(j=>`<tr>
+    <td><b>${j.company||''}</b></td><td>${j.category||''}</td><td>${j.directions||''}</td><td>${j.city||''}</td><td>${j.batch||''}</td>
+    <td><span class="status-badge bg-${j.status_text==='进行中'?'success':'secondary'}-lt text-${j.status_text==='进行中'?'success':'secondary'}">${j.status_text||''}</span></td>
+    <td class="text-muted small">${(j.update_date||'')}</td>
+    <td>
+      <button class="btn btn-xs fav-btn ${j.favorite?'':'inactive'}" onclick="toggleFavorite(${j.id},this)"><i class="ti ti-star${j.favorite?'-filled':''}"></i></button>
+      <button class="btn btn-xs btn-ghost-success" onclick="importAgg(${j.id},this)"><i class="ti ti-plus"></i></button>
+    </td></tr>`).join('');
+  }catch(e){toast('加载职位信息失败');tbody.innerHTML='<tr><td colspan="8" class="text-muted text-center py-4">网络或服务异常，请稍后重试</td></tr>'}
+}
+async function toggleFavorite(aggId,btn){
+  const r=await fetch('/api/aggregate/jobs/'+aggId+'/favorite',{method:'POST'});const d=await r.json();
+  if(d.ok){loadAggregate();toast(d.info)}
+}
+async function refreshAggregate(){
+  const btn=document.getElementById('agg-refresh-btn');
+  const status=document.getElementById('agg-refresh-status');
+  const old=btn.innerHTML;
+  const tbody=document.getElementById('aggregate-tbody');
+  btn.disabled=true;btn.innerHTML='<span class="spinner-border spinner-border-sm me-1"></span>刷新中';
+  status.className='refresh-status';status.textContent='正在同步...';
+  tbody.innerHTML='<tr><td colspan="8" class="text-muted text-center py-4"><span class="spinner-border spinner-border-sm me-1"></span>正在刷新职位信息...</td></tr>';
+  try{
+    const r=await fetch('/api/aggregate/refresh',{method:'POST'});
+    const d=await r.json();
+    if(!r.ok||d.error){
+      const msg=d.error||`刷新失败（HTTP ${r.status}）`;
+      status.className='refresh-status error';status.textContent='刷新失败';
+      tbody.innerHTML=`<tr><td colspan="8" class="text-danger text-center py-4">${msg}</td></tr>`;
+      toast(msg);
+    }else{
+      await loadAggregate();
+      const msg=d.info||`刷新完成：共 ${d.total||0} 条`;
+      status.className='refresh-status success';status.textContent='刷新成功';
+      toast(msg);
+    }
+  }catch(e){
+    status.className='refresh-status error';status.textContent='刷新失败';
+    tbody.innerHTML='<tr><td colspan="8" class="text-danger text-center py-4">刷新失败，请检查服务是否正常运行</td></tr>';
+    toast('刷新失败，请检查网络或服务');
+  }
+  btn.disabled=false;btn.innerHTML=old;
+}
+async function importAgg(aggId,btn){
+  const r=await fetch('/api/aggregate/jobs/'+aggId+'/import',{method:'POST'});const d=await r.json();
+  if(d.ok){toast('已导入追踪表');loadJobs()}else toast(d.error||'导入失败')
+}
+
+async function generateExtensionToken(){
+  const status=document.getElementById('extension-token-status');
+  status.textContent='正在生成...';
+  try{
+    const r=await fetch('/api/auth/extension-token',{method:'POST'});const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'生成失败');
+    const input=document.getElementById('extension-token');
+    input.value=d.token;input.type='text';
+    status.className='text-success small mb-3';status.textContent='已生成，请复制到扩展程序的“助手连接”设置中。';
+  }catch(e){status.className='text-danger small mb-3';status.textContent=e.message}
+}
+async function copyExtensionToken(){
+  const input=document.getElementById('extension-token');
+  if(!input.value){toast('请先生成 Token');return}
+  await navigator.clipboard.writeText(input.value);toast('Token 已复制');
+}
+
+// ===== 启动 =====
+checkAuth();
+</script>
+</body>
+</html>

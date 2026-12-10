@@ -1,0 +1,33 @@
+description: 简历 v2.0 / v2.1 双版本评测
+prompts:
+  - "{{case}}: {{workflow}}"
+providers:
+  - id: file://provider.py
+    label: 'v2.0'
+    config:
+      variant: 'v2.0'
+  - id: file://provider.py
+    label: 'v2.1'
+    config:
+      variant: 'v2.1'
+tests: file://test_cases.yaml
+defaultTest:
+  assert:
+    - type: python
+      value: file://fact_check.py:format_check
+      metric: format
+    - type: python
+      value: file://fact_check.py:hard_gate
+      metric: fact_gate
+    - type: python
+      value: file://fact_check.py:pii_check
+      metric: privacy
+    - type: python
+      value: file://fact_check.py:retention_check
+      metric: refine_retention
+    - type: python
+      value: file://fact_check.py:judge
+      metric: judge
+
+evaluateOptions:
+  timeoutMs: 300000

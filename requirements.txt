@@ -1,0 +1,10 @@
+flask>=3.0
+flask-login>=0.6
+gunicorn>=22.0
+openpyxl>=3.1
+requests>=2.31
+beautifulsoup4>=4.12
+pdfplumber>=0.11
+python-docx>=1.1
+flask-httpauth>=4.8
+websocket-client
